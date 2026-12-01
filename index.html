@@ -11,6 +11,10 @@
 <style>[hidden]{display:none!important} body{margin:0}.blank.hint{font-weight:700;letter-spacing:.12em;color:var(--accent);padding:0 8px}
 .blank.hint.f{letter-spacing:0;color:var(--bad)}
 .fnote{margin:-8px 0 14px;font-size:.88rem;color:var(--bad)}
+.morehint{margin:-4px 0 14px}
+.morehint button{font-size:.88rem;padding:5px 14px;border-radius:99px;border:1.5px solid var(--accent);color:var(--accent);background:transparent;font-weight:700;cursor:pointer}
+.morehint .mh{display:inline-block;font-size:.9rem;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:4px 14px}
+.expl{display:block;margin-top:6px;font-size:.88rem;line-height:1.55;background:var(--bad-soft);border-radius:8px;padding:6px 10px;color:var(--ink)}
 </style>
 <style>
 /* Layout: exam-paper column (max 860px) with a sticky answer bar; teacher view is a wider data board. */
@@ -132,8 +136,8 @@ h3{font-size:1rem;margin:0 0 8px}
 <div class="wrap" id="app">
   <header class="top">
     <div>
-      <h1>통합과학2 Ⅰ. 변화와 다양성<br>매일 괄호넣기 50</h1>
-      <p class="sub">날짜마다, 학생마다, 다시 풀 때마다 다른 50문항이 출제됩니다. 빈칸의 초성을 보고 알맞은 말을 쓰세요. 화학식 문항은 반드시 화학식으로 답합니다.</p>
+      <h1>통합과학2<br>매일 괄호넣기</h1>
+      <p class="sub">Ⅱ. 환경과 에너지는 매일 40문항, Ⅰ. 변화와 다양성은 50문항이 날짜마다, 학생마다, 다시 풀 때마다 다르게 출제됩니다. 빈칸의 초성을 보고 알맞은 말을 쓰세요. 화학식 문항은 반드시 화학식으로 답합니다.</p>
     </div>
     <div class="tabs">
       <button id="tabStudent" aria-pressed="true">시험 보기</button>
@@ -179,7 +183,7 @@ function renderStudent(){
   const fixed = CFG && CFG.settings.fixedScope;
   el.innerHTML=`<div class="card">
     <h3>${CFG?fmtDate(CFG.today)+" ":""}괄호넣기 시험</h3>
-    <p class="muted" style="margin:0">반, 번호, 이름을 입력하고 시험 범위를 고르세요. 문제는 ${K}문항이며 날짜마다 새로 출제됩니다.</p>
+    <p class="muted" style="margin:0">반, 번호, 이름을 입력하고 시험 범위를 고르세요. 날짜마다 새 문제가 출제되며, 틀린 문항은 제출 후 정답과 해설을 볼 수 있습니다.</p>
     <div class="idgrid">
       <div><label for="iCls">반</label><select id="iCls"><option value="">선택</option>${Array.from({length:15},(_,i)=>`<option value="${i+1}" ${+ident.cls===i+1?"selected":""}>${i+1}반</option>`).join("")}</select></div>
       <div><label for="iNum">번호</label><input id="iNum" type="number" inputmode="numeric" min="1" max="40" value="${esc(ident.num)}" placeholder="예: 12"></div>
@@ -187,7 +191,7 @@ function renderStudent(){
     </div>
     <label>시험 범위</label>
     <div class="scopes">${CFG?Object.entries(CFG.scopes).map(([k,s])=>{ const off=fixed&&fixed!==k, done=CFG.mine&&CFG.mine[k];
-      return `<button class="scope" data-scope="${k}" ${off?"disabled":""}><b>${s.label}</b><span>${esc(s.full)} · ${CFG.sizes[k]}문항 중 ${K}</span>${done?`<em>오늘 ${done.count}회 응시 · 최근 ${done.score}/${done.total} · 누르면 새 문제</em>`:""}</button>`;}).join(""):""}</div>
+      return `<button class="scope" data-scope="${k}" ${off?"disabled":""}><b>${s.label}</b><span>${esc(s.full)} · 매일 ${s.count||K}문항</span>${done?`<em>오늘 ${done.count}회 응시 · 최근 ${done.score}/${done.total} · 누르면 새 문제</em>`:""}</button>`;}).join(""):""}</div>
     ${fixed?`<p class="muted" style="font-size:.85rem;margin:8px 0 0">오늘은 선생님이 <b>${CFG.scopes[fixed].label}</b> 범위로 지정했습니다.</p>`:""}
     <div class="err" id="iErr"></div></div>`;
   el.querySelectorAll("[data-scope]").forEach(b=>b.onclick=async()=>{
@@ -216,9 +220,10 @@ function renderQuiz(el){
     <div class="one card">
       <div class="onehead"><span class="qno">${cur+1}<small> / ${n}</small></span><span class="unit">${esc(CFG.sections[q.si])}</span></div>
       <p class="onestem">${esc(q.b)}<span class="blank hint ${q.k==="formula"?"f":""}">( ${esc(q.h||"　　　")} )</span>${esc(q.c)}</p>
-      ${q.k==="formula"?`<p class="fnote">※ 반드시 <b>화학식</b>으로 답하세요. (예: H₂O → H2O, Na⁺ → Na+, SO₄²⁻ → SO4 2-)</p>`:q.k==="num"?`<p class="fnote">※ 숫자로 답하세요.</p>`:""}
+      ${q.k==="formula"?`<p class="fnote">※ 반드시 <b>화학식</b>으로 답하세요. (예: H₂O → H2O, Na⁺ → Na+, SO₄²⁻ → SO4 2-)</p>`:q.k==="num"?`<p class="fnote">※ 숫자로 답하세요.</p>`:q.k==="sym"?`<p class="fnote">※ 기호나 식으로 답하세요. (예: Q₂ → Q2)</p>`:q.k==="en"?`<p class="fnote">※ 영문으로 답하세요.</p>`:""}
+      ${q.m?`<div class="morehint">${(quiz.more||[])[cur]?`<span class="mh">힌트 · ${esc(q.m)}</span>`:`<button type="button" id="moreBtn">힌트 더 보기</button>`}</div>`:""}
       <label for="ans">정답 입력</label>
-      <input id="ans" class="oneinput" type="text" autocomplete="off" enterkeyhint="${last?"done":"next"}" value="${esc(draft[cur])}" placeholder="${q.k==="formula"?"화학식 입력 (예: Cu2+)":q.k==="num"?"숫자 입력":"초성에 맞는 말 입력"}">
+      <input id="ans" class="oneinput" type="text" autocomplete="off" enterkeyhint="${last?"done":"next"}" value="${esc(draft[cur])}" placeholder="${q.k==="formula"?"화학식 입력 (예: CO2)":q.k==="num"?"숫자 입력":q.k==="sym"?"기호 입력":q.k==="en"?"영문 입력":"초성에 맞는 말 입력"}">
       <div class="onenav"><button id="prev" ${cur===0?"disabled":""}>← 이전</button>${last?`<button class="primary" id="goSubmit">제출하기</button>`:`<button class="primary" id="next">다음 →</button>`}</div>
       <p class="muted" style="font-size:.82rem;margin:8px 0 0">Enter 키를 누르면 다음 문제로 넘어갑니다.</p>
     </div>
@@ -231,6 +236,7 @@ function renderQuiz(el){
   const go=p=>{ draft[cur]=inp.value; store(draftKey(),draft); cur=p; confirming=false; renderQuiz(el); };
   const openConfirm=()=>{ draft[cur]=inp.value; store(draftKey(),draft); confirming=true; renderSubmitArea(); $("#submitArea").scrollIntoView({behavior:"smooth",block:"center"}); };
   inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(last) openConfirm(); else go(cur+1); }});
+  if($("#moreBtn")) $("#moreBtn").onclick=()=>{ draft[cur]=inp.value; (quiz.more=quiz.more||[])[cur]=true; renderQuiz(el); };
   if($("#prev")) $("#prev").onclick=()=>go(cur-1);
   if($("#next")) $("#next").onclick=()=>go(cur+1);
   if($("#goSubmit")) $("#goSubmit").onclick=openConfirm;
@@ -264,7 +270,7 @@ function renderResult(el){
     <div id="ansList"></div>`;
   const draw=only=>{ $("#ansList").innerHTML = r.showAnswers ? CFG.sections.map((t,si)=>{ const rows=r.items.filter(x=>x.si===si && (!only||!x.ok)); if(!rows.length) return "";
       return `<section class="sec"><h2>${esc(t)}</h2><ol class="qs">${rows.map(x=>`<li class="${x.ok?"r-ok":"r-bad"}"><span class="n">${x.p+1}.</span><span class="stem">${esc(x.b)}<span class="blank hint" style="font-size:.85em">${esc(x.h||"")}</span><input type="text" disabled value="${esc(x.ans||"(빈칸)")}">${esc(x.c)}
-        <span class="fb ${x.ok?"ok":"bad"}">${x.ok?"○ 정답":"✕ 오답"} · 정답: <b>${esc(x.correct)}</b></span></span></li>`).join("")}</ol></section>`; }).join("") : ""; };
+        <span class="fb ${x.ok?"ok":"bad"}">${x.ok?"○ 정답":"✕ 오답"} · 정답: <b>${esc(x.correct)}</b></span>${!x.ok&&x.e?`<span class="expl">해설 · ${esc(x.e)}</span>`:""}</span></li>`).join("")}</ol></section>`; }).join("") : ""; };
   draw(false);
   const ow=$("#onlyWrong"); if(ow) ow.onchange=e=>draw(e.target.checked);
   $("#home").onclick=()=>{ stage="ident"; refreshCfg(); };
@@ -299,13 +305,13 @@ function renderTeacher(){
     return;
   }
   if(!T){ el.innerHTML=`<div class="card">불러오는 중입니다…</div>`; tcall("tData"); return; }
-  const Qd=T.questions, SC=CFG?CFG.scopes:{u1:{label:"1단원"},u2:{label:"2단원"},all:{label:"전체"}};
+  const Qd=T.questions, SC=CFG?CFG.scopes:{env:{label:"환경과 에너지"},u1:{label:"1단원"},u2:{label:"2단원"},all:{label:"Ⅰ 전체"}};
   const classes=[...new Set(T.list.map(r=>r.cls))].sort((a,b)=>a-b);
   let base=T.list.filter(r=>(fScope==="any"||r.scope===fScope)&&(fCls==="all"||String(r.cls)===fCls));
   if(fLast){ const best={}; base.forEach(r=>{ const k=r.date+"|"+r.scope+"|"+r.cls+"-"+r.num; if(!best[k]||r.attempts>best[k].attempts) best[k]=r; }); base=Object.values(best); }
   const list=base
     .sort((a,b)=>(b.date>a.date?1:b.date<a.date?-1:0)||a.cls-b.cls||a.num-b.num||a.scope.localeCompare(b.scope)||a.attempts-b.attempts);
-  const n=list.length, avg=n?list.reduce((t,s)=>t+s.score,0)/n:0, hi=n?Math.max(...list.map(s=>s.score)):0, lo=n?Math.min(...list.map(s=>s.score)):0;
+  const pc=s=>Math.round(s.score*100/(s.total||1)), n=list.length, avg=n?list.reduce((t,s)=>t+pc(s),0)/n:0, hi=n?Math.max(...list.map(pc)):0, lo=n?Math.min(...list.map(pc)):0;
   const asked=Array(Qd.length).fill(0), right=Array(Qd.length).fill(0);
   list.forEach(s=>s.items.forEach(x=>{asked[x.qi]++; if(x.ok) right[x.qi]++;}));
   const worst=Qd.map((_,i)=>({i,a:asked[i]?right[i]/asked[i]:null,k:asked[i]})).filter(x=>x.a!==null).sort((x,y)=>x.a-y.a||y.k-x.k).slice(0,15);
@@ -330,7 +336,7 @@ function renderTeacher(){
     <div id="rstArea"></div>
     <div class="tiles">
       <div class="tile"><span>응시 건수 (학생 ${new Set(list.map(s=>s.cls+"-"+s.num)).size}명)</span><b>${n}</b></div>
-      <div class="tile"><span>평균 점수 (${K}점 만점)</span><b>${avg.toFixed(1)}</b></div>
+      <div class="tile"><span>평균 (100점 환산)</span><b>${avg.toFixed(1)}</b></div>
       <div class="tile"><span>최고 / 최저</span><b>${n?hi+" / "+lo:"–"}</b></div>
     </div>
     <div class="tblwrap"><table>
