@@ -244,7 +244,7 @@ function renderStudent(){
   if(stage==="loading"){ el.innerHTML=`<div class="card">불러오는 중입니다…</div>`; return; }
   if(stage==="result") return renderResult(el);
   if(stage==="quiz") return renderQuiz(el);
-  const fixed = CFG && CFG.settings.fixedScope, keys = CFG ? Object.keys(CFG.scopes) : [];
+  const fixed = CFG && CFG.settings.fixedScope, keys = CFG ? Object.keys(CFG.scopes).filter(k=>!CFG.scopes[k].hidden) : [];
   if(fixed) selScope=fixed; else if(!selScope || !CFG || !CFG.scopes[selScope]) selScope=keys[0]||null;
   const sc = CFG && selScope ? CFG.scopes[selScope] : null, done = CFG&&CFG.mine&&selScope ? CFG.mine[selScope] : null;
   el.innerHTML=`<div class="card">
@@ -431,7 +431,7 @@ function renderTeacher(){
       <div class="card"><h3>많이 틀린 문항 ${n?"(출제된 학생 중 정답률)":""}</h3>${n?worst.map(w=>`<div class="qstat"><span class="n">${w.i+1}</span><span class="t" title="${esc(Qd[w.i].b+"( "+Qd[w.i].a+" )"+Qd[w.i].c)}">${esc(Qd[w.i].a)} · ${esc(Qd[w.i].b.slice(0,22))}…</span><span class="num" title="${w.k}명 출제">${Math.round(w.a*100)}%</span><span class="qb"><i style="width:${Math.round((1-w.a)*100)}%"></i></span></div>`).join(""):`<p class="muted">제출이 들어오면 문항별 정답률이 계산됩니다.</p>`}</div>
       <div class="card"><h3>시험 설정</h3>
         <label for="sScope">시험 범위</label>
-        <select id="sScope" style="width:auto;margin-bottom:8px"><option value="">학생이 선택</option>${Object.entries(SC).map(([k,s])=>`<option value="${k}" ${T.settings.fixedScope===k?"selected":""}>${s.label}만</option>`).join("")}</select>
+        <select id="sScope" style="width:auto;margin-bottom:8px"><option value="">학생이 선택</option>${Object.entries(SC).filter(([k,s])=>!s.hidden).map(([k,s])=>`<option value="${k}" ${T.settings.fixedScope===k?"selected":""}>${s.label}만</option>`).join("")}</select>
         <label class="switch"><input type="checkbox" id="sShow" ${T.settings.showAnswers?"checked":""}> 제출 후 학생에게 정답 공개</label>
         <p class="muted" style="font-size:.85rem;margin:4px 0 0">학생은 횟수 제한 없이 다시 풀 수 있고, 다시 풀 때마다 새 문제가 나옵니다. 회차마다 결과가 따로 기록됩니다.</p>
         <p class="muted" style="font-size:.85rem">띄어쓰기·사소한 오탈자는 자동으로 정답 처리됩니다. 오답 보기에서 ‘인정’을 누르면 그 문항을 직접 정답 처리할 수 있습니다.</p></div>

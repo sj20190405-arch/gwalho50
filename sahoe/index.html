@@ -244,7 +244,7 @@ function renderStudent(){
   if(stage==="loading"){ el.innerHTML=`<div class="card">불러오는 중입니다…</div>`; return; }
   if(stage==="result") return renderResult(el);
   if(stage==="quiz") return renderQuiz(el);
-  const fixed = CFG && CFG.settings.fixedScope, keys = CFG ? Object.keys(CFG.scopes) : [];
+  const fixed = CFG && CFG.settings.fixedScope, keys = CFG ? Object.keys(CFG.scopes).filter(k=>!CFG.scopes[k].hidden) : [];
   if(fixed) selScope=fixed; else if(!selScope || !CFG || !CFG.scopes[selScope]) selScope=keys[0]||null;
   const sc = CFG && selScope ? CFG.scopes[selScope] : null, done = CFG&&CFG.mine&&selScope ? CFG.mine[selScope] : null;
   el.innerHTML=`<div class="card">
