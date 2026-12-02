@@ -212,10 +212,25 @@ function mcOptions_(qi){
   pool.forEach(i=>add(Q[i].a));
   return shuffle([q.a, ...opts], r);
 }
-// 5지선다 힌트: 정답이 아닌 보기 2개(보기 번호)를 알려 줌
-function mcElim_(qi, seedStr){
-  const o=mcOptions_(qi), r=rng(hash("x|"+qi+"|"+seedStr));
-  return shuffle(o.map((v,i)=>i).filter(i=>o[i]!==Q[qi].a), r).slice(0,2).sort((a,b)=>a-b);
+// 5지선다 힌트: 해설에서 정답(과 인정 답)을 ○로 가린 문장. 가리기 어려운 문항은 힌트 없음
+function mcHint_(qi){
+  const q=Q[qi]; let t=String(q.e||""); if(!t || q.k==="num") return "";
+  const GEN=["에너지","데이터","발전","검사","법칙","효과","순환","기체","포털","문제","결정"];
+  const parts=q.a.includes(" ") ? q.a.split(/\s+/).filter(w=>w.length>=2 && !GEN.includes(w)) : [];
+  const words=[q.a, ...(q.alt||[]), ...parts].filter(Boolean).sort((a,b)=>b.length-a.length);
+  for (const w of words){
+    const forms=[...new Set([w, w.replace(/\s/g,"")])];
+    for (const f of forms){
+      const esc=f.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/ /g,"\\s?");
+      const re = f.replace(/\s/g,"").length<=2 ? new RegExp("(^|[^가-힣])"+esc,"g") : new RegExp(esc,"g");
+      t = t.replace(re, (m,p1)=> (typeof p1==="string" && f.replace(/\s/g,"").length<=2 ? p1 : "") + "○".repeat(f.replace(/\s/g,"").length));
+    }
+  }
+  const core=q.a.replace(/\s/g,"");
+  if (core.length<=1 || t.replace(/\s/g,"").includes(core)) return "";
+  if (/다$/.test(q.a) && t.includes(q.a.slice(0,-1).trim())) return "";   // 짧다 → 짧고 처럼 활용형으로 보이면 힌트 없음   // 아직 정답이 보이면 힌트를 주지 않음
+  if (!t.includes("○") && t.length<8) return "";
+  return t;
 }
 function assignTypes_(qs, seedStr){
   const r=rng(hash("tp|"+seedStr)), n=qs.length, want=Math.round(n*MC_RATE);
@@ -331,7 +346,7 @@ const ROUTES = {
     const attempt = done.reduce((m, r) => Math.max(m, r.attempts), 0) + 1;
     const seed = d + "|" + scope + "|" + me.who + "-" + me.name + "|" + attempt + "|" + Utilities.getUuid();
     const qs = pickSet(scope, seed), tp = assignTypes_(qs, seed);
-    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, tp, questions: qs.map((qi, p) => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k, m: moreHint_(Q[qi]), t: tp[p], o: tp[p] === "m" ? mcOptions_(qi) : null, x: tp[p] === "m" ? mcElim_(qi, seed) : null })) };
+    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, tp, questions: qs.map((qi, p) => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k, m: moreHint_(Q[qi]), t: tp[p], o: tp[p] === "m" ? mcOptions_(qi) : null, mh: tp[p] === "m" ? mcHint_(qi) : "" })) };
   },
   /** 제출: 회차마다 새 행으로 저장(이전 기록·리셋과 상관없이 항상 저장) */
   submit(req) {
