@@ -183,6 +183,7 @@ button.unit[aria-pressed="true"]{background:var(--us);border-color:var(--u);box-
 .cho{color:var(--u);letter-spacing:.1em}
 .fnote.warnnote{color:var(--bad)}
 .hintbox{color:var(--ink)}
+.opt.elim{opacity:.38;text-decoration:line-through}
 .barrow{grid-template-columns:minmax(0,12em) 1fr 3.5em}
 .barrow>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:520px){.barrow{grid-template-columns:minmax(0,8em) 1fr 3em}}
@@ -296,11 +297,11 @@ function renderQuiz(el){
     <div class="card qcard ${uc(sc,q.si)}">
       <div class="qmeta"><span class="chip">${esc(CFG.sections[q.si])}</span><span class="tbadge">${tLabel(q.t)}</span><span class="qno"><b>${String(cur+1).padStart(2,"0")}</b> / ${n}</span></div>
       ${q.t==="m" ? `<p class="stem">${esc(q.b)}<span class="blank">${draft[cur]?esc(draft[cur]):"&nbsp;&nbsp;?&nbsp;&nbsp;"}</span>${esc(q.c)}</p>
-      <div class="opts" role="group" aria-label="보기">${(q.o||[]).map((o,k)=>`<button class="opt" data-o="${k}" aria-pressed="${draft[cur]===o}"><span class="k">${k+1}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      <div class="opts" role="group" aria-label="보기">${(q.o||[]).map((o,k)=>`<button class="opt ${hints[cur]&&q.x&&q.x.includes(k)?"elim":""}" data-o="${k}" aria-pressed="${draft[cur]===o}"><span class="k">${k+1}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <p class="fnote">빈칸에 들어갈 알맞은 말을 고르세요. (숫자 키 1~5로도 고를 수 있습니다)</p>`
       : `<p class="stem">${esc(q.b)}<input class="inl ${q.k==="formula"?"f":""}" id="ans" type="text" autocomplete="off" autocapitalize="off" aria-label="빈칸 정답 (초성 ${esc(ph)})" placeholder="${esc(ph)}" value="${esc(draft[cur])}" enterkeyhint="${last?"done":"next"}" inputmode="${q.k==="num"?"decimal":"text"}">${esc(q.c)}</p>
       ${note}`}
-      ${q.m&&q.t!=="m"?`<button class="hintbtn" id="hintBtn" aria-expanded="${!!hints[cur]}">${HINT_SVG}${hints[cur]?"힌트 숨기기":"힌트 보기"}</button>${hints[cur]?`<div class="hintbox" role="note"><b>힌트</b>초성 ${esc(ph)} · ${esc(q.m)}</div>`:""}`:""}
+      ${(q.t==="m"?q.x:q.m)?`<button class="hintbtn" id="hintBtn" aria-expanded="${!!hints[cur]}">${HINT_SVG}${hints[cur]?"힌트 숨기기":"힌트 보기"}</button>${hints[cur]?`<div class="hintbox" role="note"><b>힌트</b>${q.t==="m"&&q.x?`정답이 아닌 보기는 <b style="color:var(--bad)">${q.x.map(i=>NUMS[i]).join(", ")}</b> 입니다.`:`초성 ${esc(ph)} · ${esc(q.m)}`}</div>`:""}`:""}
       <div class="nav"><button id="prev" ${cur===0?"disabled":""}>← 이전</button>${last?`<button class="primary" id="goSubmit">제출하기</button>`:`<button class="primary" id="next">다음 →</button>`}</div>
     </div>
     <div id="submitArea"></div>

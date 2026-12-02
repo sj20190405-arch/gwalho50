@@ -212,6 +212,11 @@ function mcOptions_(qi){
   pool.forEach(i=>add(Q[i].a));
   return shuffle([q.a, ...opts], r);
 }
+// 5지선다 힌트: 정답이 아닌 보기 2개(보기 번호)를 알려 줌
+function mcElim_(qi, seedStr){
+  const o=mcOptions_(qi), r=rng(hash("x|"+qi+"|"+seedStr));
+  return shuffle(o.map((v,i)=>i).filter(i=>o[i]!==Q[qi].a), r).slice(0,2).sort((a,b)=>a-b);
+}
 function assignTypes_(qs, seedStr){
   const r=rng(hash("tp|"+seedStr)), n=qs.length, want=Math.round(n*MC_RATE);
   const able=shuffle(qs.map((qi,p)=>p).filter(p=>mcAble_(qs[p])), r).slice(0,want);
@@ -326,7 +331,7 @@ const ROUTES = {
     const attempt = done.reduce((m, r) => Math.max(m, r.attempts), 0) + 1;
     const seed = d + "|" + scope + "|" + me.who + "-" + me.name + "|" + attempt + "|" + Utilities.getUuid();
     const qs = pickSet(scope, seed), tp = assignTypes_(qs, seed);
-    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, tp, questions: qs.map((qi, p) => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k, m: moreHint_(Q[qi]), t: tp[p], o: tp[p] === "m" ? mcOptions_(qi) : null })) };
+    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, tp, questions: qs.map((qi, p) => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k, m: moreHint_(Q[qi]), t: tp[p], o: tp[p] === "m" ? mcOptions_(qi) : null, x: tp[p] === "m" ? mcElim_(qi, seed) : null })) };
   },
   /** 제출: 회차마다 새 행으로 저장(이전 기록·리셋과 상관없이 항상 저장) */
   submit(req) {
