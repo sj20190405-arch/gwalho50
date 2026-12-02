@@ -385,7 +385,7 @@ function renderTeacher(){
     return;
   }
   if(!T){ el.innerHTML=`<div class="card">불러오는 중입니다…</div>`; tcall("tData"); return; }
-  const Qd=T.questions, SC=CFG?CFG.scopes:{env:{label:"환경과 에너지"},u1:{label:"1단원"},u2:{label:"2단원"},all:{label:"Ⅰ 전체"}};
+  const Qd=T.questions, OFF=Qd.filter(q=>q.a==="-").length, SC=CFG?CFG.scopes:{ex2:{label:"2차 고사"},env:{label:"환경과 에너지",hidden:true}};
   const classes=[...new Set(T.list.map(r=>r.cls))].sort((a,b)=>a-b);
   let base=T.list.filter(r=>(fScope==="any"||r.scope===fScope)&&(fCls==="all"||String(r.cls)===fCls));
   if(fLast){ const best={}; base.forEach(r=>{ const k=r.date+"|"+r.scope+"|"+r.cls+"-"+r.num; if(!best[k]||r.attempts>best[k].attempts) best[k]=r; }); base=Object.values(best); }
@@ -428,7 +428,7 @@ function renderTeacher(){
         ${openRow===s.key?detailRow(s,Qd):""}`).join(""):`<tr><td colspan="9" class="muted" style="white-space:normal">이 조건에 맞는 응시 기록이 없습니다. 제출이 들어오면 20초마다 자동으로 갱신됩니다.</td></tr>`}</tbody>
     </table></div>
     <div class="grid2">
-      <div class="card"><h3>많이 틀린 문항 ${n?"(출제된 학생 중 정답률)":""}</h3>${n?worst.map(w=>`<div class="qstat"><span class="n">${w.i+1}</span><span class="t" title="${esc(Qd[w.i].b+"( "+Qd[w.i].a+" )"+Qd[w.i].c)}">${esc(Qd[w.i].a)} · ${esc(Qd[w.i].b.slice(0,22))}…</span><span class="num" title="${w.k}명 출제">${Math.round(w.a*100)}%</span><span class="qb"><i style="width:${Math.round((1-w.a)*100)}%"></i></span></div>`).join(""):`<p class="muted">제출이 들어오면 문항별 정답률이 계산됩니다.</p>`}</div>
+      <div class="card"><h3>많이 틀린 문항 ${n?"(출제된 학생 중 정답률)":""}</h3>${n?worst.map(w=>`<div class="qstat"><span class="n">${w.i+1-OFF}</span><span class="t" title="${esc(Qd[w.i].b+"( "+Qd[w.i].a+" )"+Qd[w.i].c)}">${esc(Qd[w.i].a)} · ${esc(Qd[w.i].b.slice(0,22))}…</span><span class="num" title="${w.k}명 출제">${Math.round(w.a*100)}%</span><span class="qb"><i style="width:${Math.round((1-w.a)*100)}%"></i></span></div>`).join(""):`<p class="muted">제출이 들어오면 문항별 정답률이 계산됩니다.</p>`}</div>
       <div class="card"><h3>시험 설정</h3>
         <label for="sScope">시험 범위</label>
         <select id="sScope" style="width:auto;margin-bottom:8px"><option value="">학생이 선택</option>${Object.entries(SC).filter(([k,s])=>!s.hidden).map(([k,s])=>`<option value="${k}" ${T.settings.fixedScope===k?"selected":""}>${s.label}만</option>`).join("")}</select>
@@ -454,7 +454,7 @@ function renderTeacher(){
 function detailRow(s,Qd){
   const wrong=s.items.filter(x=>!x.ok||x.ov);
   return `<tr class="detail"><td colspan="9"><b>${esc(s.name)}</b> 오답 ${wrong.filter(x=>!x.ok).length}개 <span class="muted">(시험지 번호 · 문제은행 번호)</span>
-    <div class="wrong">${wrong.map(x=>`<div><span><b>${x.p+1}</b><span class="muted">·${x.qi+1}</span> ${esc(x.ans||"(빈칸)")} → <span style="color:var(--ok)">${esc(Qd[x.qi].a)}</span></span>
+    <div class="wrong">${wrong.map(x=>`<div><span><b>${x.p+1}</b><span class="muted">·${x.qi+1-(Qd.filter(q=>q.a==="-").length)}</span> ${esc(x.ans||"(빈칸)")} → <span style="color:var(--ok)">${esc(Qd[x.qi].a)}</span></span>
       <button data-key="${esc(s.key)}" data-ov="${x.qi}" data-on="${x.ov?0:1}">${x.ov?"인정 취소":"인정"}</button></div>`).join("")||"<span class='muted'>틀린 문항이 없습니다.</span>"}</div></td></tr>`;
 }
 function renderReset(){
