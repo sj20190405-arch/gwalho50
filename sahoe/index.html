@@ -285,7 +285,8 @@ async function begin(scope, retry){
 }
 function renderQuiz(el){
   const qs=quiz.questions, n=qs.length; if(cur<0||cur>=n) cur=0;
-  const q=qs[cur], last=cur===n-1, sc=quiz.scope;
+  const me=cur, q=qs[me], last=me===n-1, sc=quiz.scope;
+  if(q.t==="m" && draft[me] && !(q.o||[]).includes(draft[me])) draft[me]="";   // 보기에 없는 값(이전 문항 입력이 넘어온 것 등)은 지움
   const ph = q.h || "";
   const note = q.k==="formula" ? `<p class="fnote warnnote">※ 반드시 <b>화학식</b>으로 답하세요. 아래첨자는 숫자 그대로 씁니다. (H₂O → H2O, Na⁺ → Na+)</p>`
     : q.k==="num" ? `<p class="fnote">숫자로 답하세요.</p>` : q.k==="sym" ? `<p class="fnote">기호나 식으로 답하세요. (Q₂ → Q2)</p>` : q.k==="en" ? `<p class="fnote">영문으로 답하세요.</p>`
@@ -295,7 +296,7 @@ function renderQuiz(el){
       <div class="strip" role="group" aria-label="문항 이동" style="grid-template-columns:repeat(${Math.min(n,50)},1fr)">${qs.map((x,p)=>`<button class="cell ${uc(sc,x.si)} ${String(draft[p]??"").trim()!==""?"done":""} ${p===cur?"now":""} ${p>0&&qs[p-1].si!==x.si?"gap":""}" data-go="${p}" aria-label="${p+1}번 ${esc(shortT(x.si))}" title="${p+1}번"></button>`).join("")}</div></div>
     <div class="card qcard ${uc(sc,q.si)}">
       <div class="qmeta"><span class="chip">${esc(CFG.sections[q.si])}</span><span class="tbadge">${tLabel(q.t)}</span><span class="qno"><b>${String(cur+1).padStart(2,"0")}</b> / ${n}</span></div>
-      ${q.t==="m" ? `<p class="stem">${esc(q.b)}<span class="blank">${draft[cur]?esc(draft[cur]):"&nbsp;&nbsp;?&nbsp;&nbsp;"}</span>${esc(q.c)}</p>
+      ${q.t==="m" ? `<p class="stem">${esc(q.b)}<span class="blank">&nbsp;&nbsp;?&nbsp;&nbsp;</span>${esc(q.c)}</p>
       <div class="opts" role="group" aria-label="보기">${(q.o||[]).map((o,k)=>`<button class="opt" data-o="${k}" aria-pressed="${draft[cur]===o}"><span class="k">${k+1}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <p class="fnote">빈칸에 들어갈 알맞은 말을 고르세요. (숫자 키 1~5로도 고를 수 있습니다)</p>`
       : `<p class="stem">${esc(q.b)}<input class="inl ${q.k==="formula"?"f":""}" id="ans" type="text" autocomplete="off" autocapitalize="off" aria-label="빈칸 정답 (초성 ${esc(ph)})" placeholder="${esc(ph)}" value="${esc(draft[cur])}" enterkeyhint="${last?"done":"next"}" inputmode="${q.k==="num"?"decimal":"text"}">${esc(q.c)}</p>
@@ -305,17 +306,17 @@ function renderQuiz(el){
     </div>
     <div id="submitArea"></div>
     <div class="subrow"><button id="back">처음 화면</button>${last?"":`<button id="goSubmit2">지금 제출하기</button>`}</div>`;
-  const inp=$("#ans"), save=()=>{ if(inp) draft[cur]=inp.value; };
-  const sync=()=>{ $("#cnt").innerHTML=`<b>${filled()}</b> / ${n} 답함`; const c=el.querySelector(`[data-go="${cur}"]`); if(c) c.classList.toggle("done",String(draft[cur]??"").trim()!==""); };
+  const inp=$("#ans"), save=()=>{ if(inp) draft[me]=inp.value; };
+  const sync=()=>{ if(cur!==me) return; $("#cnt").innerHTML=`<b>${filled()}</b> / ${n} 답함`; const c=el.querySelector(`[data-go="${me}"]`); if(c) c.classList.toggle("done",String(draft[me]??"").trim()!==""); };
   let t=null;
   const go=p=>{ save(); store(draftKey(),draft); cur=p; confirming=false; renderQuiz(el); };
   const openConfirm=()=>{ save(); store(draftKey(),draft); confirming=true; renderSubmitArea(); $("#submitArea").scrollIntoView({behavior:"smooth",block:"center"}); };
-  if(inp){ inp.addEventListener("input",()=>{ draft[cur]=inp.value; sync(); clearTimeout(t); t=setTimeout(()=>store(draftKey(),draft),300); });
+  if(inp){ inp.addEventListener("input",()=>{ draft[me]=inp.value; sync(); clearTimeout(t); t=setTimeout(()=>store(draftKey(),draft),300); });
     inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(last) openConfirm(); else go(cur+1); } }); }
-  const pick=k=>{ draft[cur]=q.o[k]; store(draftKey(),draft); renderQuiz(el); };
+  const pick=k=>{ draft[me]=q.o[k]; store(draftKey(),draft); renderQuiz(el); };
   el.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>pick(+b.dataset.o));
   document.onkeydown = q.t==="m" ? (e=>{ if(stage!=="quiz"||confirming||e.target.tagName==="INPUT") return; if(/^[1-5]$/.test(e.key)&&q.o[+e.key-1]){ e.preventDefault(); pick(+e.key-1); } else if(e.key==="Enter"){ e.preventDefault(); if(last) openConfirm(); else go(cur+1); } }) : null;
-  const hb=$("#hintBtn"); if(hb) hb.onclick=()=>{ save(); hints[cur]=!hints[cur]; renderQuiz(el); };
+  const hb=$("#hintBtn"); if(hb) hb.onclick=()=>{ save(); hints[me]=!hints[me]; renderQuiz(el); };
   if($("#prev")) $("#prev").onclick=()=>go(cur-1);
   if($("#next")) $("#next").onclick=()=>go(cur+1);
   if($("#goSubmit")) $("#goSubmit").onclick=openConfirm;
