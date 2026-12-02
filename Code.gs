@@ -1,5 +1,5 @@
 /**
- * 통합과학2 매일 괄호넣기 — 2차 고사: Ⅱ. 환경과 에너지 121문항 + Ⅲ. 과학과 미래 사회 61문항, 매일 40문항(Ⅱ 25 + Ⅲ 15) (서버/결과 저장용 Apps Script)
+ * 통합과학2 매일 문제풀이(괄호넣기 40 % + 5지선다 60 %) — 2차 고사: Ⅱ. 환경과 에너지 121문항 + Ⅲ. 과학과 미래 사회 61문항, 매일 40문항(Ⅱ 25 + Ⅲ 15) (서버/결과 저장용 Apps Script)
  * Ⅰ단원(변화와 다양성)은 제외했습니다. hidden:true 인 범위는 학생 화면에 나오지 않고, 지난 응시 기록 표시용으로만 남겨 둡니다.
  * 구글 시트 > 확장 프로그램 > Apps Script 의 Code.gs 에 전체를 붙여넣고 저장한 뒤, 배포 관리 > 수정 > 새 버전 으로 배포하세요.
  * 빈칸에는 정답의 초성(h)이 표시되고, 화학식 문항(k:'formula')은 반드시 화학식으로 답해야 정답입니다.
@@ -150,7 +150,10 @@ function isCorrect(i, raw){
 function gradeSub(sub){
   const qs = Array.isArray(sub.qs) ? sub.qs : Q.map((_,i)=>i);
   const ov = sub.overrides||{}, ans = sub.answers||[];
-  const items = qs.map((qi,p)=>({qi, p, ans: ans[p]||"", ok: ov[qi]===true || isCorrect(qi, ans[p])}));
+  const tp = String(ov._tp||"");
+  const items = qs.map((qi,p)=>{ const t = tp[p]==="m" ? "m" : "b";
+    const ok = ov[qi]===true || (t==="m" ? String(ans[p]||"").trim()===String(Q[qi].a) : isCorrect(qi, ans[p]));
+    return {qi, p, t, ans: ans[p]||"", ok}; });
   return {items, score: items.filter(x=>x.ok).length, total: qs.length};
 }
 
@@ -179,6 +182,40 @@ function pickSet(scope, seedStr){
   const out=[];
   secs.forEach((si,k)=>{ const pool=Q.map((q,i)=>q.si===si?i:-1).filter(i=>i>=0); out.push(...shuffle(pool,r).slice(0,take[k])); });
   return out;
+}
+
+// ---------- 5지선다: 같은 소단원·단원의 다른 정답을 오답 보기로 사용 ----------
+const MC_RATE = 0.6;                                   // 5지선다 60 %, 괄호넣기 40 %
+const UNIT_ = si => si>=15 ? 3 : si>=8 ? 2 : 1;
+const KGRP_ = k => k==="num" ? "num" : k==="formula" ? "formula" : k==="ko" ? "ko" : "x";
+function mcAble_(qi){ const q=Q[qi]; return q.a!=="-" && (q.k==="ko" || q.k==="num" || q.k==="formula"); }
+// 헷갈리기 쉬운 짝을 먼저 보기로 넣음
+const CONF_ = [["증가","감소","변하지 않는다","일정","흐른다"],["작용","반작용","상호작용"],["생산자","소비자","분해자"],["개체군","군집","생태계","개체"],
+  ["항원","항체","핵산","병원체"],["양성","음성","재검사"],["신속 항원 검사","항체 검사","역학 조사"],["핵융합","핵분열","질량 결손"],
+  ["무역풍","편서풍","극동풍"],["해들리 순환","페렐 순환","극순환","대기 대순환"],["위치 에너지","운동 에너지","전기 에너지","화학 에너지","열에너지","빛에너지"],
+  ["사물 인터넷","인공지능","로봇","빅데이터"],["생명 존중","공정성","환경적 책임","안전"],["데이터","빅데이터","데이터셋","센서"],["엘니뇨","라니냐","용승"],
+  ["온실 효과","지구 온난화","복사 평형","재복사"],["풍력 발전","조력 발전","태양광","연료 전지","열병합 발전"],["홍수","가뭄","황사"],["짧다","길다"]];
+const EXTRA_ = {"짧다":["길다","같다","일정하다","알 수 없다"],"흐른다":["순환한다","저장된다","증가한다","사라진다"],"변하지 않는다":["증가한다","감소한다","두 배가 된다","0이 된다"],
+  "작다":["크다","같다","2배이다","알 수 없다"],"흐르지 않는다":["흐른다","세진다","방향이 바뀐다","두 배가 된다"],"복잡":["단순","짧음","일정","적음"],"반대":["같다","직각","무관","2배"]};
+function mcOptions_(qi){
+  const q=Q[qi], A=norm(q.a), bad=new Set([A, ...(q.alt||[]).map(norm)]), r=rng(hash("mc|"+qi)), opts=[], seen=new Set(bad);
+  const ok=v=>{ const n=norm(v); if(!n||seen.has(n)) return false; for(const b of bad) if(b&&(n.includes(b)||b.includes(n))) return false; return true; };
+  const add=v=>{ if(opts.length<4 && ok(v)){ opts.push(String(v)); seen.add(norm(v)); } };
+  if (q.a==="전기 에너지"||q.a==="화학 에너지") seen.add(norm("열에너지"));   // 열에너지는 일부 맞는 말이 될 수 있어 보기에서 뺌
+  (EXTRA_[q.a]||[]).forEach(add);
+  CONF_.filter(gp=>gp.includes(q.a)).forEach(gp=>shuffle(gp.slice(),r).forEach(add));
+  if (q.k==="num"){ const x=Number(q.a); shuffle([x*2,x+10,x-10,Math.round(x/2),x+5,x*3,x+20,x-5].filter(v=>v>0&&v!==x),r).forEach(add); }
+  else if (q.k==="formula"){ shuffle(["CO2","CH4","N2","O2","H2O","N2O","O3","H2"],r).forEach(add); }
+  const pool=Q.map((z,i)=>i).filter(i=>i!==qi && mcAble_(i) && KGRP_(Q[i].k)===KGRP_(q.k) && UNIT_(Q[i].si)===UNIT_(q.si));
+  const L=q.a.replace(/\s/g,"").length;
+  pool.sort((i,j)=>((Q[i].si!==q.si)-(Q[j].si!==q.si)) || (Math.abs(Q[i].a.replace(/\s/g,"").length-L)>2)-(Math.abs(Q[j].a.replace(/\s/g,"").length-L)>2) || r()-.5);
+  pool.forEach(i=>add(Q[i].a));
+  return shuffle([q.a, ...opts], r);
+}
+function assignTypes_(qs, seedStr){
+  const r=rng(hash("tp|"+seedStr)), n=qs.length, want=Math.round(n*MC_RATE);
+  const able=shuffle(qs.map((qi,p)=>p).filter(p=>mcAble_(qs[p])), r).slice(0,want);
+  const s=new Set(able); return qs.map((_,p)=>s.has(p)?"m":"b").join("");
 }
 // Korean date (UTC+9) — the test changes every day at midnight KST
 function today(){ return new Date(Date.now()+9*3600e3).toISOString().slice(0,10); }
@@ -261,7 +298,7 @@ function result_(rec) {
   return {
     date: rec.date, scope: rec.scope, cls: rec.cls, num: rec.num, name: rec.name, score: g.score, total: g.total,
     submittedAt: rec.submittedAt, attempts: rec.attempts, showAnswers: s.showAnswers, allowRetry: true,
-    items: g.items.map(x => ({ p: x.p, si: Q[x.qi].si, b: Q[x.qi].b, c: Q[x.qi].c, h: Q[x.qi].h, k: Q[x.qi].k, ans: x.ans, ok: x.ok, correct: s.showAnswers ? Q[x.qi].a : null, e: s.showAnswers ? (Q[x.qi].e || "") : "" }))
+    items: g.items.map(x => ({ p: x.p, t: x.t, o: x.t === "m" ? mcOptions_(x.qi) : null, si: Q[x.qi].si, b: Q[x.qi].b, c: Q[x.qi].c, h: Q[x.qi].h, k: Q[x.qi].k, ans: x.ans, ok: x.ok, correct: s.showAnswers ? Q[x.qi].a : null, e: s.showAnswers ? (Q[x.qi].e || "") : "" }))
   };
 }
 
@@ -287,8 +324,9 @@ const ROUTES = {
     if (s.fixedScope && s.fixedScope !== scope) throw new Error("오늘은 " + scopeLabel_(s.fixedScope) + " 범위만 응시할 수 있습니다.");
     const done = load_().filter(r => r.date === d && r.scope === scope && r.who === me.who);
     const attempt = done.reduce((m, r) => Math.max(m, r.attempts), 0) + 1;
-    const qs = pickSet(scope, d + "|" + scope + "|" + me.who + "-" + me.name + "|" + attempt + "|" + Utilities.getUuid());
-    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, questions: qs.map(qi => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k, m: moreHint_(Q[qi]) })) };
+    const seed = d + "|" + scope + "|" + me.who + "-" + me.name + "|" + attempt + "|" + Utilities.getUuid();
+    const qs = pickSet(scope, seed), tp = assignTypes_(qs, seed);
+    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, tp, questions: qs.map((qi, p) => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k, m: moreHint_(Q[qi]), t: tp[p], o: tp[p] === "m" ? mcOptions_(qi) : null })) };
   },
   /** 제출: 회차마다 새 행으로 저장(이전 기록·리셋과 상관없이 항상 저장) */
   submit(req) {
@@ -303,8 +341,10 @@ const ROUTES = {
       const done = load_().filter(r => r.date === d && r.scope === scope && r.who === me.who);
       const attempt = done.reduce((m, r) => Math.max(m, r.attempts), 0) + 1;
       const answers = qs.map((_, p) => String((req.answers || [])[p] || "").trim().slice(0, 60));
+      let tp = String(req.tp || "");
+      if (tp.length !== qs.length || /[^bm]/.test(tp) || [...tp].some((t, p) => t === "m" && !mcAble_(qs[p]))) tp = "b".repeat(qs.length);
       const next = { row: null, date: d, scope, cls: me.cls, num: me.num, name: me.name,
-        key: d + "|" + scope + "|" + me.who + "|" + attempt + "|" + Utilities.getUuid().slice(0, 8), qs, answers, overrides: {},
+        key: d + "|" + scope + "|" + me.who + "|" + attempt + "|" + Utilities.getUuid().slice(0, 8), qs, answers, overrides: { _tp: tp },
         submittedAt: Utilities.formatDate(new Date(), TZ, "HH:mm:ss"), attempts: attempt };
       writeRow_(next);
       return { mode: "result", result: result_(next) };

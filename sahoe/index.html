@@ -238,6 +238,8 @@ function uc(scope, si){ const i=secsOf(scope).indexOf(si); return "u"+((i<0?si:i
 function shortT(si){ const t=(CFG&&CFG.sections[si])||""; return t.replace(/^[^\s]*\d[^\s]*\s+/,""); }
 function codeT(si){ const t=(CFG&&CFG.sections[si])||""; const m=t.match(/^([^\s]*\d[^\s]*)\s/); return m?m[1]:""; }
 const filled=()=>draft.filter(x=>String(x??"").trim()!=="").length;
+const NUMS=["①","②","③","④","⑤"];
+const tLabel=t=>t==="m"?"5지선다":"괄호넣기";
 
 function renderStudent(){
   const el=$("#studentView");
@@ -253,7 +255,7 @@ function renderStudent(){
     <div class="units">${CFG?keys.map((k,i)=>{ const s=CFG.scopes[k], off=fixed&&fixed!==k, m=CFG.mine&&CFG.mine[k];
       return `<button class="unit u${i%7}" data-scope="${k}" aria-pressed="${k===selScope}" ${off?"disabled":""}><small>${esc(s.label)}</small><b>${esc(s.full)}</b><em>${s.count||K}<span> 문항</span></em><span>문제은행 ${CFG.sizes[k]}문항${m?` · 오늘 ${m.count}회`:""}</span></button>`; }).join(""):""}</div>
     ${fixed?`<p class="muted" style="font-size:.85rem;margin:-6px 0 12px">오늘은 선생님이 <b>${esc(CFG.scopes[fixed].label)}</b> 범위로 지정했습니다.</p>`:""}
-    <div class="types"><span class="tbadge">괄호넣기</span><span>· 빈칸의 <b>초성</b>을 보고 알맞은 말을 쓰세요. 막히면 <b style="color:var(--warn)">힌트 보기</b>를 누르세요. 제출하면 틀린 문제의 정답과 해설을 볼 수 있습니다.</span></div>
+    <div class="types"><span class="tbadge">괄호넣기</span><span class="tbadge">5지선다</span><span>· 괄호넣기는 빈칸의 <b>초성</b>을 보고 알맞은 말을 쓰고, 5지선다는 알맞은 것을 고르세요. 막히면 <b style="color:var(--warn)">힌트 보기</b>를 누르세요. 제출하면 틀린 문제의 정답과 해설을 볼 수 있습니다.</span></div>
     <div class="idgrid">
       <div><label for="iCls">반</label><select id="iCls"><option value="">선택</option>${Array.from({length:15},(_,i)=>`<option value="${i+1}" ${+ident.cls===i+1?"selected":""}>${i+1}반</option>`).join("")}</select></div>
       <div><label for="iNum">번호</label><input id="iNum" type="number" inputmode="numeric" min="1" max="40" value="${esc(ident.num)}" placeholder="예: 12"></div>
@@ -292,29 +294,35 @@ function renderQuiz(el){
     <div class="qbar"><div class="row"><span class="who">${esc(ident.cls)}반 ${esc(ident.num)}번 ${esc(ident.name)} · ${esc(CFG.scopes[sc].label)} ${quiz.attempt}회차</span><span class="cnt" id="cnt"><b>${filled()}</b> / ${n} 답함</span></div>
       <div class="strip" role="group" aria-label="문항 이동" style="grid-template-columns:repeat(${Math.min(n,50)},1fr)">${qs.map((x,p)=>`<button class="cell ${uc(sc,x.si)} ${String(draft[p]??"").trim()!==""?"done":""} ${p===cur?"now":""} ${p>0&&qs[p-1].si!==x.si?"gap":""}" data-go="${p}" aria-label="${p+1}번 ${esc(shortT(x.si))}" title="${p+1}번"></button>`).join("")}</div></div>
     <div class="card qcard ${uc(sc,q.si)}">
-      <div class="qmeta"><span class="chip">${esc(CFG.sections[q.si])}</span><span class="tbadge">괄호넣기</span><span class="qno"><b>${String(cur+1).padStart(2,"0")}</b> / ${n}</span></div>
-      <p class="stem">${esc(q.b)}<input class="inl ${q.k==="formula"?"f":""}" id="ans" type="text" autocomplete="off" autocapitalize="off" aria-label="빈칸 정답 (초성 ${esc(ph)})" placeholder="${esc(ph)}" value="${esc(draft[cur])}" enterkeyhint="${last?"done":"next"}" inputmode="${q.k==="num"?"decimal":"text"}">${esc(q.c)}</p>
-      ${note}
-      ${q.m?`<button class="hintbtn" id="hintBtn" aria-expanded="${!!hints[cur]}">${HINT_SVG}${hints[cur]?"힌트 숨기기":"힌트 보기"}</button>${hints[cur]?`<div class="hintbox" role="note"><b>힌트</b>초성 ${esc(ph)} · ${esc(q.m)}</div>`:""}`:""}
+      <div class="qmeta"><span class="chip">${esc(CFG.sections[q.si])}</span><span class="tbadge">${tLabel(q.t)}</span><span class="qno"><b>${String(cur+1).padStart(2,"0")}</b> / ${n}</span></div>
+      ${q.t==="m" ? `<p class="stem">${esc(q.b)}<span class="blank">${draft[cur]?esc(draft[cur]):"&nbsp;&nbsp;?&nbsp;&nbsp;"}</span>${esc(q.c)}</p>
+      <div class="opts" role="group" aria-label="보기">${(q.o||[]).map((o,k)=>`<button class="opt" data-o="${k}" aria-pressed="${draft[cur]===o}"><span class="k">${k+1}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      <p class="fnote">빈칸에 들어갈 알맞은 말을 고르세요. (숫자 키 1~5로도 고를 수 있습니다)</p>`
+      : `<p class="stem">${esc(q.b)}<input class="inl ${q.k==="formula"?"f":""}" id="ans" type="text" autocomplete="off" autocapitalize="off" aria-label="빈칸 정답 (초성 ${esc(ph)})" placeholder="${esc(ph)}" value="${esc(draft[cur])}" enterkeyhint="${last?"done":"next"}" inputmode="${q.k==="num"?"decimal":"text"}">${esc(q.c)}</p>
+      ${note}`}
+      ${q.m&&q.t!=="m"?`<button class="hintbtn" id="hintBtn" aria-expanded="${!!hints[cur]}">${HINT_SVG}${hints[cur]?"힌트 숨기기":"힌트 보기"}</button>${hints[cur]?`<div class="hintbox" role="note"><b>힌트</b>초성 ${esc(ph)} · ${esc(q.m)}</div>`:""}`:""}
       <div class="nav"><button id="prev" ${cur===0?"disabled":""}>← 이전</button>${last?`<button class="primary" id="goSubmit">제출하기</button>`:`<button class="primary" id="next">다음 →</button>`}</div>
     </div>
     <div id="submitArea"></div>
     <div class="subrow"><button id="back">처음 화면</button>${last?"":`<button id="goSubmit2">지금 제출하기</button>`}</div>`;
-  const inp=$("#ans");
+  const inp=$("#ans"), save=()=>{ if(inp) draft[cur]=inp.value; };
   const sync=()=>{ $("#cnt").innerHTML=`<b>${filled()}</b> / ${n} 답함`; const c=el.querySelector(`[data-go="${cur}"]`); if(c) c.classList.toggle("done",String(draft[cur]??"").trim()!==""); };
   let t=null;
-  inp.addEventListener("input",()=>{ draft[cur]=inp.value; sync(); clearTimeout(t); t=setTimeout(()=>store(draftKey(),draft),300); });
-  const go=p=>{ draft[cur]=inp.value; store(draftKey(),draft); cur=p; confirming=false; renderQuiz(el); };
-  const openConfirm=()=>{ draft[cur]=inp.value; store(draftKey(),draft); confirming=true; renderSubmitArea(); $("#submitArea").scrollIntoView({behavior:"smooth",block:"center"}); };
-  inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(last) openConfirm(); else go(cur+1); } });
-  const hb=$("#hintBtn"); if(hb) hb.onclick=()=>{ draft[cur]=inp.value; hints[cur]=!hints[cur]; renderQuiz(el); };
+  const go=p=>{ save(); store(draftKey(),draft); cur=p; confirming=false; renderQuiz(el); };
+  const openConfirm=()=>{ save(); store(draftKey(),draft); confirming=true; renderSubmitArea(); $("#submitArea").scrollIntoView({behavior:"smooth",block:"center"}); };
+  if(inp){ inp.addEventListener("input",()=>{ draft[cur]=inp.value; sync(); clearTimeout(t); t=setTimeout(()=>store(draftKey(),draft),300); });
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(last) openConfirm(); else go(cur+1); } }); }
+  const pick=k=>{ draft[cur]=q.o[k]; store(draftKey(),draft); renderQuiz(el); };
+  el.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>pick(+b.dataset.o));
+  document.onkeydown = q.t==="m" ? (e=>{ if(stage!=="quiz"||confirming||e.target.tagName==="INPUT") return; if(/^[1-5]$/.test(e.key)&&q.o[+e.key-1]){ e.preventDefault(); pick(+e.key-1); } else if(e.key==="Enter"){ e.preventDefault(); if(last) openConfirm(); else go(cur+1); } }) : null;
+  const hb=$("#hintBtn"); if(hb) hb.onclick=()=>{ save(); hints[cur]=!hints[cur]; renderQuiz(el); };
   if($("#prev")) $("#prev").onclick=()=>go(cur-1);
   if($("#next")) $("#next").onclick=()=>go(cur+1);
   if($("#goSubmit")) $("#goSubmit").onclick=openConfirm;
   if($("#goSubmit2")) $("#goSubmit2").onclick=openConfirm;
   el.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(+b.dataset.go));
-  $("#back").onclick=()=>{ draft[cur]=inp.value; store(draftKey(),draft); stage="ident"; notice(""); refreshCfg(); };
-  renderSubmitArea(); if(!confirming) inp.focus({preventScroll:true});
+  $("#back").onclick=()=>{ save(); store(draftKey(),draft); document.onkeydown=null; stage="ident"; notice(""); refreshCfg(); };
+  renderSubmitArea(); if(!confirming && inp) inp.focus({preventScroll:true});
 }
 function renderSubmitArea(){
   const a=$("#submitArea"); if(!a) return;
@@ -326,7 +334,7 @@ function renderSubmitArea(){
   const cb=$("#cBlank"); if(cb) cb.onclick=()=>{ cur=draft.findIndex(x=>String(x??"").trim()===""); confirming=false; renderStudent(); };
   $("#cYes").onclick=async()=>{
     if(busy) return; busy=true; renderSubmitArea();
-    try{ const r=await api("submit",{ident, scope:quiz.scope, date:quiz.date, attempt:quiz.attempt, qs:quiz.qs, answers:draft});
+    try{ const r=await api("submit",{ident, scope:quiz.scope, date:quiz.date, attempt:quiz.attempt, qs:quiz.qs, tp:quiz.tp||"", answers:draft}); document.onkeydown=null;
       store(draftKey(),null); busy=false; confirming=false; result=r.result; rvFilter="wrong"; stage="result"; if(r.note) notice(r.note,"info"); else notice(""); renderStudent(); window.scrollTo(0,0); }
     catch(e){ busy=false; renderSubmitArea(); $("#subErr").textContent=e.message; }
   };
@@ -351,6 +359,10 @@ function renderResult(el){
   $("#retry").onclick=()=>begin(sc,true);
 }
 function rvCard(x,sc){
+  if(x.t==="m"&&x.o) return `<div class="card rv ${uc(sc,x.si)}"><div class="qmeta"><span class="chip">${esc(shortT(x.si))}</span><span class="tbadge">5지선다</span><span class="mono muted" style="font-size:.85rem">${x.p+1}번</span><span class="mark ${x.ok?"ok":"bad"}">${x.ok?"○ 정답":"✕ 오답"}</span></div>
+    <p class="stem">${esc(x.b)}<span class="blank">${x.ok?esc(x.ans):"?"}</span>${esc(x.c)}</p>
+    <ol class="ropts">${x.o.map((o,i)=>{ const c=x.correct!=null&&o===x.correct, p=o===x.ans; return `<li class="${c?"correct":""} ${p?"picked":""}">${NUMS[i]} ${esc(o)}${c?`<span class="tag" style="color:var(--ok)">정답</span>`:""}${p&&!c?`<span class="tag" style="color:var(--bad)">내 답</span>`:""}</li>`; }).join("")}</ol>${x.ans?"":`<p class="fnote" style="margin:-4px 0 10px;color:var(--bad)">답을 고르지 않았습니다.</p>`}
+    ${x.e?`<div class="expl"><b>해설</b>${esc(x.e)}</div>`:""}</div>`;
   return `<div class="card rv ${uc(sc,x.si)}"><div class="qmeta"><span class="chip">${esc(shortT(x.si))}</span><span class="tbadge">괄호넣기</span><span class="mono muted" style="font-size:.85rem">${x.p+1}번</span><span class="mark ${x.ok?"ok":"bad"}">${x.ok?"○ 정답":"✕ 오답"}</span></div>
     <p class="stem">${esc(x.b)}<span class="blank">${x.ok?esc(x.ans):esc(x.h||"?")}</span>${esc(x.c)}</p>
     <dl class="ans"><dt>내 답</dt><dd class="me ${x.ok?"ok":"bad"}">${x.ans?esc(x.ans):"(빈칸)"}</dd>${x.ok?"":`<dt>정답</dt><dd class="right">${esc(x.correct)}</dd>`}</dl>
