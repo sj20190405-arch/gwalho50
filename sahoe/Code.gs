@@ -194,12 +194,19 @@ function ident_(id) {
   return { cls, num, name, who: cls + "-" + num };
 }
 function withLock_(f) { const l = LockService.getScriptLock(); l.waitLock(20000); try { return f(); } finally { l.releaseLock(); } }
+// '힌트 보기': 글자 수 + 첫 글자 (1~2글자 답은 글자 수만)
+function moreHint_(q){
+  const a=String(q.a), n=a.replace(/\s/g,"").length;
+  if (q.k==="num") return a.length+"자리 숫자";
+  if (q.k==="ko" || !q.k) return n<=2 ? n+"글자" : n+"글자 · 첫 글자 「"+a[0]+"」";
+  return "첫 글자 「"+a[0]+"」 · "+n+"글자";
+}
 function result_(rec) {
   const g = gradeSub(rec), s = settings_();
   return {
     date: rec.date, scope: rec.scope, cls: rec.cls, num: rec.num, name: rec.name, score: g.score, total: g.total,
     submittedAt: rec.submittedAt, attempts: rec.attempts, showAnswers: s.showAnswers, allowRetry: true,
-    items: g.items.map(x => ({ p: x.p, si: Q[x.qi].si, b: Q[x.qi].b, c: Q[x.qi].c, h: Q[x.qi].h, k: Q[x.qi].k, ans: x.ans, ok: x.ok, correct: s.showAnswers ? Q[x.qi].a : null }))
+    items: g.items.map(x => ({ p: x.p, si: Q[x.qi].si, b: Q[x.qi].b, c: Q[x.qi].c, h: Q[x.qi].h, k: Q[x.qi].k, ans: x.ans, ok: x.ok, correct: s.showAnswers ? Q[x.qi].a : null, e: s.showAnswers ? (Q[x.qi].e || "") : "" }))
   };
 }
 
@@ -227,7 +234,7 @@ const ROUTES = {
     const attempt = done.reduce((m, r) => Math.max(m, r.attempts), 0) + 1;
     const last = done.reduce((m, r) => (!m || r.attempts > m.attempts ? r : m), null);
     const qs = pickSet(scope, d + "|" + scope + "|" + me.who + "-" + me.name + "|" + attempt + "|" + Utilities.getUuid(), new Set(last ? last.qs : []));
-    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, questions: qs.map(qi => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k })) };
+    return { mode: "quiz", date: d, scope, attempt, allowRetry: true, qs, questions: qs.map(qi => ({ si: Q[qi].si, b: Q[qi].b, c: Q[qi].c, h: Q[qi].h, k: Q[qi].k, m: moreHint_(Q[qi]) })) };
   },
   /** 제출: 회차마다 새 행으로 저장(이전 기록·리셋과 상관없이 항상 저장) */
   submit(req) {
