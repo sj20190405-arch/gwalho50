@@ -377,7 +377,7 @@ async function refreshCfg(){
 
 // ---------------- teacher ----------------
 let pw=null; try{ pw=sessionStorage.getItem("gh50-pw"); }catch(e){}
-let T=null, fDate=null, fScope="any", fCls="all", fLast=false, openRow=null, rowArm=null, resetStage=0, tBusy=false, poll=null;
+let T=null, fDate=null, fScope="any", fCls="all", fLast=false, openRow=null, rowArm=null, stuArm=null, resetStage=0, tBusy=false, poll=null;
 let tQueue=null;
 async function tcall(action, extra={}){
   if(tBusy){ if(action!=="tData"||!tQueue) tQueue=[action,extra]; return; } tBusy=true;
@@ -420,9 +420,9 @@ function renderTeacher(){
       <label for="fLast" style="margin:0">기록</label>
       <select id="fLast"><option value="all" ${fLast?"":"selected"}>모든 회차</option><option value="last" ${fLast?"selected":""}>학생별 마지막 회차만</option></select>
       <button id="refresh">새로고침</button>
-      <a class="btn" href="${esc(T.sheetUrl)}" target="_blank" rel="noopener">구글 시트에서 보기</a>
+      <a class="btn" href="${esc(T.sheetUrl)}" target="_blank" rel="noopener">구글 시트</a>
       <span style="flex:1"></span>
-      <button class="danger" id="rstDay" ${fDate==="all"?"disabled":""}>이 날짜 결과 초기화</button>
+      <button class="danger" id="rstDay" ${fDate==="all"?"disabled":""}>이 날짜 초기화</button>
       <button class="danger" id="rstAll">전체 초기화</button>
       <button id="lockBtn">잠그기</button>
     </div>
@@ -436,8 +436,8 @@ function renderTeacher(){
       <thead><tr><th>날짜</th><th>범위</th><th>반</th><th>번호</th><th>이름</th><th class="num">점수</th><th>제출</th><th class="num">회차</th><th></th></tr></thead>
       <tbody>${n?list.map(s=>`<tr><td>${fmtDate(s.date)}</td><td>${esc((SC[s.scope]||{}).label||s.scope)}</td><td>${esc(s.cls)}</td><td>${esc(s.num)}</td><td>${esc(s.name)}</td>
         <td class="num"><span class="pill ${pct(s)>=80?"hi":pct(s)>=60?"mid":"lo"}">${s.score} / ${s.total}</span></td><td>${esc(String(s.submittedAt).slice(0,5))}</td><td class="num">${s.attempts}</td>
-        <td style="display:flex;gap:6px"><button data-open="${esc(s.key)}" style="padding:3px 10px;font-size:.82rem">${openRow===s.key?"닫기":"오답 보기"}</button>
-        <button class="danger ${rowArm===s.key?"solid":""}" data-reset="${esc(s.key)}" style="padding:3px 10px;font-size:.82rem">${rowArm===s.key?"한 번 더 누르면 리셋":"리셋"}</button></td></tr>
+        <td style="display:flex;gap:6px"><button class="sm" data-open="${esc(s.key)}">${openRow===s.key?"닫기":"오답 보기"}</button>
+        <button class="sm danger ${rowArm===s.key?"solid":""}" data-reset="${esc(s.key)}">${rowArm===s.key?"한 번 더 누르면 삭제":"이 회차 삭제"}</button></td></tr>
         ${openRow===s.key?detailRow(s,Qd):""}`).join(""):`<tr><td colspan="9" class="muted" style="white-space:normal">이 조건에 맞는 응시 기록이 없습니다. 제출이 들어오면 20초마다 자동으로 갱신됩니다.</td></tr>`}</tbody>
     </table></div>
     <div class="grid2">
@@ -456,7 +456,8 @@ function renderTeacher(){
   $("#refresh").onclick=()=>tcall("tData");
   $("#lockBtn").onclick=()=>{ pw=null; T=null; openRow=null; stopPoll(); try{sessionStorage.removeItem("gh50-pw");}catch(e){} show("student"); };
   el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{openRow=openRow===b.dataset.open?null:b.dataset.open;renderTeacher();});
-  el.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>{ const k=b.dataset.reset; if(rowArm===k){ rowArm=null; openRow=null; tcall("tResetOne",{key:k}); } else { rowArm=k; renderTeacher(); setTimeout(()=>{ if(rowArm===k){ rowArm=null; renderTeacher(); } },5000); } });
+  el.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>arm("row",b.dataset.reset,()=>{ openRow=null; tcall("tResetOne",{key:b.dataset.reset}); }));
+  el.querySelectorAll("[data-stu]").forEach(b=>b.onclick=()=>arm("stu",b.dataset.stu,()=>{ openRow=null; const [who,name]=b.dataset.stu.split("|"); tcall("tResetStudent",{who,name}); }));
   el.querySelectorAll("[data-ov]").forEach(b=>b.onclick=()=>tcall("tOverride",{key:b.dataset.key, qi:+b.dataset.ov, on:b.dataset.on==="1"}));
   $("#rstDay").onclick=()=>{resetStage="day";renderReset();};
   $("#rstAll").onclick=()=>{resetStage="all";renderReset();};
@@ -464,23 +465,28 @@ function renderTeacher(){
   $("#sShow").onchange=e=>tcall("tSettings",{settings:{showAnswers:e.target.checked}});
   renderReset();
 }
+function arm(kind,k,fn){ const cur=kind==="row"?rowArm:stuArm;
+  if(cur===k){ rowArm=stuArm=null; fn(); return; }
+  if(kind==="row"){ rowArm=k; stuArm=null; } else { stuArm=k; rowArm=null; } renderTeacher();
+  setTimeout(()=>{ if((kind==="row"?rowArm:stuArm)===k){ rowArm=stuArm=null; renderTeacher(); } },5000); }
 function detailRow(s,Qd){
-  const wrong=s.items.filter(x=>!x.ok||x.ov);
-  return `<tr class="detail"><td colspan="9"><b>${esc(s.name)}</b> 오답 ${wrong.filter(x=>!x.ok).length}개 <span class="muted">(시험지 번호 · 문제은행 번호)</span>
+  const wrong=s.items.filter(x=>!x.ok||x.ov), sk=s.cls+"-"+s.num+"|"+s.name;
+  return `<tr class="detail"><td colspan="9"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>${esc(s.name)}</b> 오답 ${wrong.filter(x=>!x.ok).length}개 <span class="muted">(시험지 번호 · 문제은행 번호)</span>
+    <span style="flex:1"></span><button class="sm danger ${stuArm===sk?"solid":""}" data-stu="${esc(sk)}">${stuArm===sk?"한 번 더 누르면 이 학생 기록 모두 삭제":"이 학생 기록 모두 삭제"}</button></div>
     <div class="wrong">${wrong.map(x=>`<div><span><b>${x.p+1}</b><span class="muted">·${x.qi+1-(Qd.filter(q=>q.a==="-").length)}</span> ${esc(x.ans||"(빈칸)")} → <span style="color:var(--ok)">${esc(Qd[x.qi].a)}</span></span>
-      <button data-key="${esc(s.key)}" data-ov="${x.qi}" data-on="${x.ov?0:1}">${x.ov?"인정 취소":"인정"}</button></div>`).join("")||"<span class='muted'>틀린 문항이 없습니다.</span>"}</div></td></tr>`;
+      <button class="sm" data-key="${esc(s.key)}" data-ov="${x.qi}" data-on="${x.ov?0:1}">${x.ov?"인정 취소":"인정"}</button></div>`).join("")||"<span class='muted'>틀린 문항이 없습니다.</span>"}</div></td></tr>`;
 }
 function renderReset(){
   const a=$("#rstArea"); if(!a) return;
   if(!resetStage){ a.innerHTML=""; return; }
   const what=resetStage==="all"?"모든 날짜의 모든 응시 기록":`${fmtDate(fDate)} 응시 기록 전체`;
-  a.innerHTML=`<div class="confirm" style="margin-bottom:12px"><span><b>${what}</b>을 지웁니다. 되돌릴 수 없습니다. 확인하려면 <b>초기화</b>를 입력하세요.</span>
-    <input id="rstTxt" type="text" style="width:8em" aria-label="확인 문구"><span style="display:flex;gap:8px"><button id="rNo">취소</button><button class="danger solid" id="rYes" disabled>지우기</button></span></div>`;
+  a.innerHTML=`<div class="confirm" style="margin:0 0 12px"><span><b>${what}</b>을 지웁니다. 되돌릴 수 없습니다. 확인하려면 <b>초기화</b>를 입력하세요.</span>
+    <input id="rstTxt" type="text" style="width:8em" aria-label="확인 문구"><span class="acts"><button id="rNo">취소</button><button class="danger solid" id="rYes" disabled>지우기</button></span></div>`;
   $("#rstTxt").oninput=e=>{$("#rYes").disabled=e.target.value.trim()!=="초기화";};
   $("#rNo").onclick=()=>{resetStage=0;renderReset();};
   $("#rYes").onclick=async()=>{ const m=resetStage, d=fDate; resetStage=0; await tcall(m==="all"?"tResetAll":"tResetDay",{day:d}); notice(m==="all"?"모든 기록을 지웠습니다.":`${fmtDate(d)} 기록을 지웠습니다.`,"info"); };
 }
-function startPoll(){ stopPoll(); poll=setInterval(()=>{ if(pw && !$("#teacherView").hidden && !resetStage && !rowArm) tcall("tData"); },20000); }
+function startPoll(){ stopPoll(); poll=setInterval(()=>{ if(pw && !$("#teacherView").hidden && !resetStage && !rowArm && !stuArm) tcall("tData"); },20000); }
 function stopPoll(){ if(poll) clearInterval(poll); poll=null; }
 
 // ---------------- tabs & boot ----------------

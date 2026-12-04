@@ -393,6 +393,11 @@ const ROUTES = {
     withLock_(() => { const rec = load_().find(r => r.key === req.key); if (rec) sheet_().deleteRow(rec.row); });
     return ROUTES.tData(req);
   },
+  tResetStudent(req) {   // 한 학생(반-번호 + 이름)의 모든 날짜·모든 회차 기록 삭제
+    checkPw_(req.pw);
+    withLock_(() => { const sh = sheet_(); load_().filter(r => r.who === String(req.who) && String(r.name) === String(req.name)).map(r => r.row).sort((a, b) => b - a).forEach(row => sh.deleteRow(row)); });
+    return ROUTES.tData(req);
+  },
   tResetDay(req) {
     checkPw_(req.pw);
     withLock_(() => { const sh = sheet_(); load_().filter(r => r.date === req.day).map(r => r.row).sort((a, b) => b - a).forEach(row => sh.deleteRow(row)); });
